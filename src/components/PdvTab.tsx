@@ -20,6 +20,7 @@ import type {
 import {
   abrirComanda,
   adicionarItemComanda,
+  excluirComanda,
   fecharComanda,
   registrarVendaDireta,
   removerItemComanda,
@@ -487,15 +488,39 @@ export function PdvTab({
                           Aberta às {formatTime(comandaSelecionada.aberta_em)}
                         </p>
                       </div>
-                      <span className="text-lg font-bold text-teal-700">
-                        {formatBRL(
-                          Math.max(
-                            0,
-                            comandaSelecionada.total -
-                              (parseFloat(descontoComanda.replace(',', '.')) || 0)
-                          )
-                        )}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-lg font-bold text-teal-700">
+                          {formatBRL(
+                            Math.max(
+                              0,
+                              comandaSelecionada.total -
+                                (parseFloat(descontoComanda.replace(',', '.')) || 0)
+                            )
+                          )}
+                        </span>
+                        <button
+                          onClick={async () => {
+                            const ok = window.confirm(
+                              `Excluir a comanda de ${comandaSelecionada.cliente_nome}? Os itens voltarão para o estoque.`
+                            );
+                            if (!ok) return;
+                            setSalvando(true);
+                            try {
+                              await excluirComanda(comandaSelecionada);
+                              setComandaSelecionadaId(null);
+                              await onRefresh();
+                              showToast(`Comanda de ${comandaSelecionada.cliente_nome} excluída.`);
+                            } finally {
+                              setSalvando(false);
+                            }
+                          }}
+                          disabled={salvando}
+                          className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
+                          title="Excluir comanda"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
 
                     <p className="text-xs text-teal-700 bg-teal-50 rounded-lg px-2.5 py-1.5">

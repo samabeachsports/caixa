@@ -313,6 +313,19 @@ export async function removerItemComanda(item: ItemVenda): Promise<void> {
   }
 }
 
+export async function excluirComanda(comanda: ComandaComItens): Promise<void> {
+  if (comanda.status === 'aberta') {
+    for (const item of comanda.itens) {
+      if (item.produto_id) {
+        await ajustarEstoque(item.produto_id, item.quantidade);
+      }
+    }
+  }
+
+  const { error } = await supabase.from('comandas').delete().eq('id', comanda.id);
+  if (error) throw error;
+}
+
 export async function fecharComanda(params: {
   caixaId: string;
   comanda: ComandaComItens;

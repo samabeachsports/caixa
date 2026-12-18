@@ -13,6 +13,7 @@ import type { Caixa, FormaPagamento, Produto } from '../types/database';
 import {
   abrirComanda,
   adicionarItemComanda,
+  excluirComanda,
   fecharComanda,
   listarComandas,
   removerItemComanda,
@@ -119,6 +120,25 @@ export function ComandasTab({
       await carregarComandas();
       await onRefresh();
       showToast(`Comanda de ${comanda.cliente_nome} fechada!`);
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  async function handleExcluir(comanda: ComandaComItens) {
+    const ok = window.confirm(
+      `Tem certeza que deseja excluir a comanda de ${comanda.cliente_nome}? Os itens lançados voltarão para o estoque.`
+    );
+    if (!ok) return;
+    setSalvando(true);
+    try {
+      await excluirComanda(comanda);
+      if (comandaAtivaId === comanda.id) {
+        setComandaAtivaId(null);
+      }
+      await carregarComandas();
+      await onRefresh();
+      showToast(`Comanda de ${comanda.cliente_nome} excluída.`);
     } finally {
       setSalvando(false);
     }
@@ -363,6 +383,14 @@ export function ComandasTab({
                             className="px-3 py-2 rounded-xl border border-stone-200 text-xs font-medium text-stone-600 cursor-pointer"
                           >
                             Recolher
+                          </button>
+                          <button
+                            onClick={() => handleExcluir(c)}
+                            disabled={salvando}
+                            className="px-3 py-2 rounded-xl border border-rose-200 text-xs font-semibold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                            title="Excluir comanda"
+                          >
+                            Excluir
                           </button>
                           <button
                             onClick={() => handleFechar(c)}
