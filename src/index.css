@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@theme {
+  --color-sama-navy: #042A4E;
+  --color-sama-navy-light: #0A3D6B;
+  --color-sama-royal: #0A5EB0;
+  --color-sama-yellow: #FFD000;
+  --color-sama-yellow-hover: #EAB308;
+  --color-sama-sand: #FDF8EE;
+}
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+}
