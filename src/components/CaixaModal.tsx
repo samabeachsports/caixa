@@ -28,6 +28,8 @@ export function CaixaModal({
     porForma: Record<FormaPagamento, number>;
     sangrias: number;
     suprimentos: number;
+    despesasDinheiro: number;
+    despesasOutros: number;
   } | null>(null);
 
   useEffect(() => {
@@ -35,7 +37,11 @@ export function CaixaModal({
       getResumoCaixaAtual(caixaAberto.id).then((r) => {
         setResumo(r);
         const esperado =
-          Number(caixaAberto.valor_inicial) + r.porForma.dinheiro + r.suprimentos - r.sangrias;
+          Number(caixaAberto.valor_inicial) +
+          r.porForma.dinheiro +
+          r.suprimentos -
+          r.sangrias -
+          r.despesasDinheiro;
         setValorInformado(esperado.toFixed(2));
       });
     }
@@ -86,7 +92,8 @@ export function CaixaModal({
       ? Number(caixaAberto.valor_inicial) +
         resumo.porForma.dinheiro +
         resumo.suprimentos -
-        resumo.sangrias
+        resumo.sangrias -
+        resumo.despesasDinheiro
       : 0;
 
   const diferenca =
@@ -181,6 +188,12 @@ export function CaixaModal({
                   <span className="text-stone-600">Sangrias:</span>
                   <span className="font-medium text-rose-600">-{formatBRL(resumo.sangrias)}</span>
                 </div>
+                <div className="flex justify-between">
+                  <span className="text-stone-600">Despesas em Dinheiro:</span>
+                  <span className="font-medium text-rose-600">
+                    -{formatBRL(resumo.despesasDinheiro)}
+                  </span>
+                </div>
                 <div className="border-t border-stone-200 pt-1.5 flex justify-between font-bold text-stone-900">
                   <span>Esperado na gaveta:</span>
                   <span>{formatBRL(dinheiroEsperado)}</span>
@@ -190,6 +203,14 @@ export function CaixaModal({
                   <span>Déb: {formatBRL(resumo.porForma.debito)}</span>
                   <span>Créd: {formatBRL(resumo.porForma.credito)}</span>
                 </div>
+                {resumo.despesasOutros > 0 && (
+                  <div className="text-xs text-stone-500 flex justify-between">
+                    <span>Despesas no Pix/Cartão (fora da gaveta):</span>
+                    <span className="font-medium text-rose-600">
+                      -{formatBRL(resumo.despesasOutros)}
+                    </span>
+                  </div>
+                )}
               </div>
             ) : (
               <div className="text-sm text-stone-500">Calculando resumo...</div>

@@ -75,6 +75,7 @@ export interface MovimentacaoCaixa {
   caixa_id: string | null;
   tipo: 'sangria' | 'suprimento' | 'despesa';
   categoria: string;
+  forma_pagamento?: FormaPagamento;
   descricao: string;
   valor: number;
   criado_em: string;

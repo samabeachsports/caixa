@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS public.movimentacoes_caixa (
   caixa_id UUID REFERENCES public.caixas(id) ON DELETE SET NULL,
   tipo TEXT NOT NULL CHECK (tipo IN ('sangria', 'suprimento', 'despesa')),
   categoria TEXT NOT NULL DEFAULT 'Geral',
+  forma_pagamento TEXT NOT NULL DEFAULT 'dinheiro' CHECK (forma_pagamento IN ('dinheiro', 'pix', 'debito', 'credito')),
   descricao TEXT NOT NULL,
   valor NUMERIC(10, 2) NOT NULL CHECK (valor > 0),
   criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()

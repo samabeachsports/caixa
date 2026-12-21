@@ -1,8 +1,8 @@
 import { useState, FormEvent } from 'react';
 import { ArrowDownCircle, ArrowUpCircle, Receipt } from 'lucide-react';
-import type { Caixa, MovimentacaoCaixa } from '../types/database';
+import type { Caixa, FormaPagamento, MovimentacaoCaixa } from '../types/database';
 import { registrarMovimentacao } from '../lib/api';
-import { formatBRL, formatDateTime } from '../lib/format';
+import { FORMA_PAGAMENTO_LABEL, formatBRL, formatDateTime } from '../lib/format';
 
 interface MovimentacoesTabProps {
   caixaAberto: Caixa | null;
@@ -19,6 +19,7 @@ export function MovimentacoesTab({
 }: MovimentacoesTabProps) {
   const [tipo, setTipo] = useState<'sangria' | 'suprimento' | 'despesa'>('despesa');
   const [categoria, setCategoria] = useState('Fornecedores');
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>('dinheiro');
   const [descricao, setDescricao] = useState('');
   const [valor, setValor] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -40,6 +41,7 @@ export function MovimentacoesTab({
         tipo,
         categoria:
           tipo === 'sangria' ? 'Sangria' : tipo === 'suprimento' ? 'Troco' : categoria,
+        forma_pagamento: tipo === 'despesa' ? formaPagamento : 'dinheiro',
         descricao,
         valor: val,
       });
@@ -97,20 +99,51 @@ export function MovimentacoesTab({
           </div>
 
           {tipo === 'despesa' && (
-            <div>
-              <label className="block text-xs font-medium text-stone-600 mb-1">Categoria</label>
-              <select
-                value={categoria}
-                onChange={(e) => setCategoria(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm bg-white outline-none focus:ring-2 focus:ring-teal-500"
-              >
-                {CATEGORIAS_DESPESA.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <>
+              <div>
+                <label className="block text-xs font-medium text-stone-600 mb-1">Categoria</label>
+                <select
+                  value={categoria}
+                  onChange={(e) => setCategoria(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm bg-white outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                  {CATEGORIAS_DESPESA.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-stone-600 mb-1">
+                  Como foi pago?
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: 'dinheiro', label: 'Dinheiro (Gaveta)' },
+                      { id: 'pix', label: 'Pix' },
+                      { id: 'debito', label: 'Débito' },
+                      { id: 'credito', label: 'Crédito' },
+                    ] as const
+                  ).map((fp) => (
+                    <button
+                      key={fp.id}
+                      type="button"
+                      onClick={() => setFormaPagamento(fp.id)}
+                      className={`py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        formaPagamento === fp.id
+                          ? 'bg-sama-navy border-sama-navy text-sama-yellow'
+                          : 'border-stone-200 text-stone-600 hover:bg-stone-50'
+                      }`}
+                    >
+                      {fp.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </>
           )}
 
           <div>
@@ -178,7 +211,9 @@ export function MovimentacoesTab({
                     <div>
                       <p className="text-sm font-medium text-stone-800">{m.descricao}</p>
                       <p className="text-xs text-stone-400">
-                        {m.tipo.toUpperCase()} • {m.categoria} • {formatDateTime(m.criado_em)}
+                        {m.tipo.toUpperCase()} • {m.categoria} •{' '}
+                        {FORMA_PAGAMENTO_LABEL[m.forma_pagamento || 'dinheiro'] || 'Dinheiro'} •{' '}
+                        {formatDateTime(m.criado_em)}
                       </p>
                     </div>
                   </div>

@@ -374,6 +374,7 @@ export async function registrarMovimentacao(
     caixa_id: mov.caixa_id,
     tipo: mov.tipo,
     categoria: mov.categoria,
+    forma_pagamento: mov.forma_pagamento || 'dinheiro',
     descricao: mov.descricao.trim(),
     valor: mov.valor,
   });
@@ -425,10 +426,19 @@ export async function getResumoCaixaAtual(caixaId: string) {
 
   let sangrias = 0;
   let suprimentos = 0;
+  let despesasDinheiro = 0;
+  let despesasOutros = 0;
   for (const m of movs || []) {
     const val = Number(m.valor);
     if (m.tipo === 'sangria') sangrias += val;
     if (m.tipo === 'suprimento') suprimentos += val;
+    if (m.tipo === 'despesa') {
+      if ((m.forma_pagamento || 'dinheiro') === 'dinheiro') {
+        despesasDinheiro += val;
+      } else {
+        despesasOutros += val;
+      }
+    }
   }
 
   return {
@@ -437,6 +447,8 @@ export async function getResumoCaixaAtual(caixaId: string) {
     porForma,
     sangrias,
     suprimentos,
+    despesasDinheiro,
+    despesasOutros,
   };
 }
 
