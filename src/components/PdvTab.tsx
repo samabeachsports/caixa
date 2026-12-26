@@ -14,9 +14,11 @@ import {
 import type {
   Caixa,
   CarrinhoItem,
-  FormaPagamento,
+  FormaPagamentoVenda,
+  PagamentoParcial,
   Produto,
 } from '../types/database';
+import { PagamentoSelector } from './PagamentoSelector';
 import {
   abrirComanda,
   adicionarItemComanda,
@@ -37,12 +39,6 @@ interface PdvTabProps {
 }
 
 const CATEGORIAS = ['Todos', 'Bebidas', 'Salgados', 'Doces', 'Day Use', 'Outros'];
-const FORMAS_PAGAMENTO: { id: FormaPagamento; label: string }[] = [
-  { id: 'pix', label: 'Pix' },
-  { id: 'dinheiro', label: 'Dinheiro' },
-  { id: 'debito', label: 'Débito' },
-  { id: 'credito', label: 'Crédito' },
-];
 
 export function PdvTab({
   caixaAberto,
@@ -57,14 +53,22 @@ export function PdvTab({
 
   // Estado Venda Direta
   const [carrinho, setCarrinho] = useState<CarrinhoItem[]>([]);
-  const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>('pix');
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamentoVenda>('pix');
+  const [mistoBalcao, setMistoBalcao] = useState<[PagamentoParcial, PagamentoParcial]>([
+    { forma_pagamento: 'dinheiro', valor: 0 },
+    { forma_pagamento: 'pix', valor: 0 },
+  ]);
   const [desconto, setDesconto] = useState('');
   const [clienteBalcao, setClienteBalcao] = useState('');
 
   // Estado Comandas
   const [comandaSelecionadaId, setComandaSelecionadaId] = useState<string | null>(null);
   const [novaComandaNome, setNovaComandaNome] = useState('');
-  const [formaPagamentoComanda, setFormaPagamentoComanda] = useState<FormaPagamento>('pix');
+  const [formaPagamentoComanda, setFormaPagamentoComanda] = useState<FormaPagamentoVenda>('pix');
+  const [mistoComanda, setMistoComanda] = useState<[PagamentoParcial, PagamentoParcial]>([
+    { forma_pagamento: 'dinheiro', valor: 0 },
+    { forma_pagamento: 'pix', valor: 0 },
+  ]);
   const [descontoComanda, setDescontoComanda] = useState('');
 
   const [salvando, setSalvando] = useState(false);
@@ -148,6 +152,7 @@ export function PdvTab({
         caixaId: caixaAberto.id,
         itens: carrinho,
         formaPagamento,
+        pagamentosMistos: formaPagamento === 'misto' ? mistoBalcao : undefined,
         desconto: valorDescontoBalcao,
         clienteNome: clienteBalcao,
       });
@@ -183,6 +188,7 @@ export function PdvTab({
         caixaId: caixaAberto.id,
         comanda: comandaSelecionada,
         formaPagamento: formaPagamentoComanda,
+        pagamentosMistos: formaPagamentoComanda === 'misto' ? mistoComanda : undefined,
         desconto: desc,
       });
       setComandaSelecionadaId(null);
@@ -402,22 +408,13 @@ export function PdvTab({
                   <label className="block text-xs font-medium text-stone-500 mb-1.5">
                     Forma de Pagamento
                   </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {FORMAS_PAGAMENTO.map((fp) => (
-                      <button
-                        key={fp.id}
-                        type="button"
-                        onClick={() => setFormaPagamento(fp.id)}
-                        className={`py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                          formaPagamento === fp.id
-                            ? 'bg-teal-50 border-teal-600 text-teal-700'
-                            : 'border-stone-200 text-stone-600 hover:bg-stone-50'
-                        }`}
-                      >
-                        {fp.label}
-                      </button>
-                    ))}
-                  </div>
+                  <PagamentoSelector
+                    total={totalBalcao}
+                    forma={formaPagamento}
+                    onFormaChange={setFormaPagamento}
+                    mistoPartes={mistoBalcao}
+                    onMistoPartesChange={setMistoBalcao}
+                  />
                 </div>
 
                 <div className="border-t border-stone-200 pt-3 flex items-center justify-between">
@@ -576,22 +573,17 @@ export function PdvTab({
                       className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs outline-none focus:ring-2 focus:ring-teal-500"
                     />
 
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {FORMAS_PAGAMENTO.map((fp) => (
-                        <button
-                          key={fp.id}
-                          type="button"
-                          onClick={() => setFormaPagamentoComanda(fp.id)}
-                          className={`py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                            formaPagamentoComanda === fp.id
-                              ? 'bg-teal-50 border-teal-600 text-teal-700'
-                              : 'border-stone-200 text-stone-600 hover:bg-stone-50'
-                          }`}
-                        >
-                          {fp.label}
-                        </button>
-                      ))}
-                    </div>
+                    <PagamentoSelector
+                      total={Math.max(
+                        0,
+                        comandaSelecionada.total -
+                          (parseFloat(descontoComanda.replace(',', '.')) || 0)
+                      )}
+                      forma={formaPagamentoComanda}
+                      onFormaChange={setFormaPagamentoComanda}
+                      mistoPartes={mistoComanda}
+                      onMistoPartesChange={setMistoComanda}
+                    />
 
                     <button
                       onClick={handleFecharComanda}

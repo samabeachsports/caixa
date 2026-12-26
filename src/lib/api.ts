@@ -5,8 +5,10 @@ import type {
   Clubinho,
   Comanda,
   FormaPagamento,
+  FormaPagamentoVenda,
   ItemVenda,
   MovimentacaoCaixa,
+  PagamentoParcial,
   Produto,
   Venda,
 } from '../types/database';
@@ -166,10 +168,28 @@ async function ajustarEstoque(produtoId: string, delta: number): Promise<void> {
   if (updateError) throw updateError;
 }
 
+async function salvarPagamentosMistos(
+  vendaId: string,
+  pagamentos?: PagamentoParcial[]
+): Promise<void> {
+  const validos = (pagamentos || []).filter((p) => p.valor > 0);
+  if (validos.length === 0) return;
+
+  const { error } = await supabase.from('pagamentos_venda').insert(
+    validos.map((p) => ({
+      venda_id: vendaId,
+      forma_pagamento: p.forma_pagamento,
+      valor: p.valor,
+    }))
+  );
+  if (error) throw error;
+}
+
 export async function registrarVendaDireta(params: {
   caixaId: string;
   itens: CarrinhoItem[];
-  formaPagamento: FormaPagamento;
+  formaPagamento: FormaPagamentoVenda;
+  pagamentosMistos?: PagamentoParcial[];
   desconto: number;
   clienteNome?: string;
 }): Promise<Venda> {
@@ -192,6 +212,10 @@ export async function registrarVendaDireta(params: {
     .single();
 
   if (vendaError) throw vendaError;
+
+  if (params.formaPagamento === 'misto') {
+    await salvarPagamentosMistos(venda.id, params.pagamentosMistos);
+  }
 
   const itensPayload = params.itens.map((item) => ({
     venda_id: venda.id,
@@ -329,7 +353,8 @@ export async function excluirComanda(comanda: ComandaComItens): Promise<void> {
 export async function fecharComanda(params: {
   caixaId: string;
   comanda: ComandaComItens;
-  formaPagamento: FormaPagamento;
+  formaPagamento: FormaPagamentoVenda;
+  pagamentosMistos?: PagamentoParcial[];
   desconto: number;
 }): Promise<void> {
   const valorTotal = Math.max(0, params.comanda.total - params.desconto);
@@ -348,6 +373,10 @@ export async function fecharComanda(params: {
     .single();
 
   if (vendaError) throw vendaError;
+
+  if (params.formaPagamento === 'misto') {
+    await salvarPagamentosMistos(venda.id, params.pagamentosMistos);
+  }
 
   const { error: linkError } = await supabase
     .from('itens_venda')
@@ -399,6 +428,58 @@ export async function listarMovimentacoes(
   return (data || []).map((m) => ({ ...m, valor: Number(m.valor) }));
 }
 
+async function calcularTotaisPorForma(
+  vendas: Array<{ id: string; forma_pagamento: string; valor_total: number | string }>
+): Promise<{ total: number; porForma: Record<FormaPagamento, number> }> {
+  const porForma: Record<FormaPagamento, number> = {
+    dinheiro: 0,
+    pix: 0,
+    debito: 0,
+    credito: 0,
+  };
+
+  const mistasIds = vendas
+    .filter((v) => v.forma_pagamento === 'misto')
+    .map((v) => v.id);
+
+  const pagamentosMistoMap = new Map<string, PagamentoParcial[]>();
+  if (mistasIds.length > 0) {
+    const { data: pags, error } = await supabase
+      .from('pagamentos_venda')
+      .select('venda_id, forma_pagamento, valor')
+      .in('venda_id', mistasIds);
+
+    if (!error && pags) {
+      for (const p of pags) {
+        const list = pagamentosMistoMap.get(p.venda_id) || [];
+        list.push({
+          forma_pagamento: p.forma_pagamento as FormaPagamento,
+          valor: Number(p.valor),
+        });
+        pagamentosMistoMap.set(p.venda_id, list);
+      }
+    }
+  }
+
+  let total = 0;
+  for (const v of vendas) {
+    const val = Number(v.valor_total);
+    total += val;
+    if (v.forma_pagamento === 'misto') {
+      const partes = pagamentosMistoMap.get(v.id) || [];
+      for (const p of partes) {
+        if (p.forma_pagamento in porForma) {
+          porForma[p.forma_pagamento] += p.valor;
+        }
+      }
+    } else if (v.forma_pagamento in porForma) {
+      porForma[v.forma_pagamento as FormaPagamento] += val;
+    }
+  }
+
+  return { total, porForma };
+}
+
 export async function getResumoCaixaAtual(caixaId: string) {
   const [{ data: vendas, error: vErr }, { data: movs, error: mErr }] = await Promise.all([
     supabase.from('vendas').select('*').eq('caixa_id', caixaId),
@@ -408,21 +489,7 @@ export async function getResumoCaixaAtual(caixaId: string) {
   if (vErr) throw vErr;
   if (mErr) throw mErr;
 
-  const porForma: Record<FormaPagamento, number> = {
-    dinheiro: 0,
-    pix: 0,
-    debito: 0,
-    credito: 0,
-  };
-
-  let totalVendas = 0;
-  for (const v of vendas || []) {
-    const val = Number(v.valor_total);
-    totalVendas += val;
-    if (v.forma_pagamento in porForma) {
-      porForma[v.forma_pagamento as FormaPagamento] += val;
-    }
-  }
+  const { total: totalVendas, porForma } = await calcularTotaisPorForma(vendas || []);
 
   let sangrias = 0;
   let suprimentos = 0;
@@ -490,21 +557,7 @@ export async function getRelatorioPeriodo(dataInicioIso: string, dataFimIso: str
     itens = (itensData || []).map((i) => ({ ...i, preco_unitario: Number(i.preco_unitario) }));
   }
 
-  const porForma: Record<FormaPagamento, number> = {
-    dinheiro: 0,
-    pix: 0,
-    debito: 0,
-    credito: 0,
-  };
-
-  let totalEntradas = 0;
-  for (const v of vendas || []) {
-    const val = Number(v.valor_total);
-    totalEntradas += val;
-    if (v.forma_pagamento in porForma) {
-      porForma[v.forma_pagamento as FormaPagamento] += val;
-    }
-  }
+  const { total: totalEntradas, porForma } = await calcularTotaisPorForma(vendas || []);
 
   let totalSaidas = 0;
   for (const m of movs || []) {

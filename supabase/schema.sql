@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS public.vendas (
   caixa_id UUID NOT NULL REFERENCES public.caixas(id) ON DELETE RESTRICT,
   comanda_id UUID REFERENCES public.comandas(id) ON DELETE SET NULL,
   cliente_nome TEXT,
-  forma_pagamento TEXT NOT NULL CHECK (forma_pagamento IN ('dinheiro', 'pix', 'debito', 'credito')),
+  forma_pagamento TEXT NOT NULL CHECK (forma_pagamento IN ('dinheiro', 'pix', 'debito', 'credito', 'misto')),
   desconto NUMERIC(10, 2) NOT NULL DEFAULT 0 CHECK (desconto >= 0),
   valor_total NUMERIC(10, 2) NOT NULL CHECK (valor_total >= 0),
   criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()

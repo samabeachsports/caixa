@@ -9,7 +9,13 @@ import {
   Clock,
   Eye,
 } from 'lucide-react';
-import type { Caixa, FormaPagamento, Produto } from '../types/database';
+import type {
+  Caixa,
+  FormaPagamentoVenda,
+  PagamentoParcial,
+  Produto,
+} from '../types/database';
+import { PagamentoSelector } from './PagamentoSelector';
 import {
   abrirComanda,
   adicionarItemComanda,
@@ -28,13 +34,6 @@ interface ComandasTabProps {
   onAbrirCaixaClick: () => void;
 }
 
-const FORMAS_PAGAMENTO: { id: FormaPagamento; label: string }[] = [
-  { id: 'pix', label: 'Pix' },
-  { id: 'dinheiro', label: 'Dinheiro' },
-  { id: 'debito', label: 'Débito' },
-  { id: 'credito', label: 'Crédito' },
-];
-
 export function ComandasTab({
   caixaAberto,
   produtos,
@@ -47,7 +46,11 @@ export function ComandasTab({
   const [novaComandaNome, setNovaComandaNome] = useState('');
   const [comandaAtivaId, setComandaAtivaId] = useState<string | null>(null);
   const [produtoSelecionadoId, setProdutoSelecionadoId] = useState<string>('');
-  const [formaPagamento, setFormaPagamento] = useState<FormaPagamento>('pix');
+  const [formaPagamento, setFormaPagamento] = useState<FormaPagamentoVenda>('pix');
+  const [mistoPartes, setMistoPartes] = useState<[PagamentoParcial, PagamentoParcial]>([
+    { forma_pagamento: 'dinheiro', valor: 0 },
+    { forma_pagamento: 'pix', valor: 0 },
+  ]);
   const [desconto, setDesconto] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
@@ -113,6 +116,7 @@ export function ComandasTab({
         caixaId: caixaAberto.id,
         comanda,
         formaPagamento,
+        pagamentosMistos: formaPagamento === 'misto' ? mistoPartes : undefined,
         desconto: desc,
       });
       setDesconto('');
@@ -360,22 +364,14 @@ export function ComandasTab({
                           className="w-full px-2.5 py-1.5 rounded-xl border border-stone-200 text-xs outline-none"
                         />
 
-                        <div className="grid grid-cols-4 gap-1">
-                          {FORMAS_PAGAMENTO.map((fp) => (
-                            <button
-                              key={fp.id}
-                              type="button"
-                              onClick={() => setFormaPagamento(fp.id)}
-                              className={`py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                                formaPagamento === fp.id
-                                  ? 'bg-sama-navy border-sama-navy text-sama-yellow'
-                                  : 'border-stone-200 text-stone-600'
-                              }`}
-                            >
-                              {fp.label}
-                            </button>
-                          ))}
-                        </div>
+                        <PagamentoSelector
+                          compact
+                          total={totalComDesconto}
+                          forma={formaPagamento}
+                          onFormaChange={setFormaPagamento}
+                          mistoPartes={mistoPartes}
+                          onMistoPartesChange={setMistoPartes}
+                        />
 
                         <div className="flex gap-1.5">
                           <button

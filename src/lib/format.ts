@@ -67,4 +67,5 @@ export const FORMA_PAGAMENTO_LABEL: Record<string, string> = {
   pix: 'Pix',
   debito: 'Cartão Débito',
   credito: 'Cartão Crédito',
+  misto: 'Misto',
 };

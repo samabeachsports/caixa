@@ -1,4 +1,10 @@
 export type FormaPagamento = 'dinheiro' | 'pix' | 'debito' | 'credito';
+export type FormaPagamentoVenda = FormaPagamento | 'misto';
+
+export interface PagamentoParcial {
+  forma_pagamento: FormaPagamento;
+  valor: number;
+}
 
 export type CategoriaProduto = 'Bebidas' | 'Salgados' | 'Doces' | 'Day Use' | 'Outros';
 
@@ -53,7 +59,7 @@ export interface Venda {
   caixa_id: string;
   comanda_id: string | null;
   cliente_nome: string | null;
-  forma_pagamento: FormaPagamento;
+  forma_pagamento: FormaPagamentoVenda;
   desconto: number;
   valor_total: number;
   criado_em: string;
